@@ -77,3 +77,15 @@ Headers on each authenticated request:
 
 If your account uses a different signing scheme, the script surfaces the raw
 API error so it can be adjusted.
+
+## Liquidation headroom: `derive_liq_headroom.py`
+
+Estimates, per subaccount, how much ETH-PERP can be bought while the downside
+liquidation point stays at or below a target ETH price, plus the buy size Derive
+accepts right now on initial margin. Uses `private/get_margin` simulations for
+the requirement change and Black-76 repricing of the book at the target spot;
+prints Derive's own reported liquidation price next to the model's as a check.
+
+```bash
+python3 derive_liq_headroom.py --key-env DERIVE_67BF_API --target 1100
+```
