@@ -1,2 +1,4 @@
 requests>=2.31
 eth-account>=0.11
+boto3>=1.34
+derive_action_signing>=0.0.13

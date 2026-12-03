@@ -51,10 +51,12 @@ import requests
 from eth_account import Account
 from eth_account.messages import encode_defunct
 
-BASE_URL_DEFAULT = "https://api.lyra.finance"
+BASE_URL_DEFAULT = "https://api.derive.xyz/v3"
 HEX_KEY_RE = re.compile(r"^(0x)?[0-9a-fA-F]{64}$")
 CANDIDATE_KEY_VARS = [
     "DERIVE_API",
+    "DERIVE_4842_API",
+    "DERIVE_67BF_API",
     "DERIVE_PRIVATE_KEY",
     "DERIVE_SESSION_KEY",
     "DERIVE_API_KEY",
@@ -140,7 +142,7 @@ class DeriveClient:
         sig = self.acct.sign_message(encode_defunct(text=ts)).signature.hex()
         if not sig.startswith("0x"):
             sig = "0x" + sig
-        return {"X-LyraWallet": self.wallet, "X-LyraTimestamp": ts, "X-LyraSignature": sig}
+        return {"X-DeriveWallet": self.wallet, "X-DeriveTimestamp": ts, "X-DeriveSignature": sig}
 
     def post(self, path: str, body: dict[str, Any], auth: bool = True) -> Any:
         url = f"{self.base_url}/{path.lstrip('/')}"
