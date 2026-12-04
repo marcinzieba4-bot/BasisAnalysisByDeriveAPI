@@ -12,6 +12,7 @@ Model (deliberately simple, every assumption is a flag):
   * USDC balance accrues the borrow APY when negative, supply APY when positive.
     Perp PnL and funding reach the USDC balance only when the perp is adjusted.
   * Liquid-staking collateral (WSTETH, WEETH) tracks ETH and grows by a staking APR.
+  * --reinvest-funding: funding received buys wstETH at the path price as it accrues.
   * No liquidation check along the path, no fees, no slippage.
 """
 from __future__ import annotations
@@ -91,6 +92,7 @@ def forecast(sub: dict, targets: dict, t_end: float, a) -> dict:
                  collateral=sum(am * r * idx0["ETH"] for am, r, _ in lst),
                  option_value=sum(o["amount"] * o["mark"] for o in options))
     comp = dict(perp_price=0.0, funding=0.0, interest=0.0, options=0.0)
+    reinvested = []
     fund_apr = {"ETH": a.eth_funding, "BTC": a.btc_funding}
     t = now
     while t < t_end - 1:
@@ -101,7 +103,12 @@ def forecast(sub: dict, targets: dict, t_end: float, a) -> dict:
             comp["perp_price"] += q * (s2 - s1)
             f = -q * (s1 + s2) / 2 * fund_apr.get(cur, a.other_funding) * dt
             comp["funding"] += f
-            unsettled += q * (s2 - s1) + f
+            if a.reinvest_funding and f > 0:
+                # funding received buys wstETH (in ETH-equivalent units) at the path price
+                reinvested.append((f / spot("ETH", t2), t2, f))
+                unsettled += q * (s2 - s1)
+            else:
+                unsettled += q * (s2 - s1) + f
         i = cash * (a.borrow_apy if cash < 0 else a.supply_apy) * dt
         cash += i
         comp["interest"] += i
@@ -133,8 +140,12 @@ def forecast(sub: dict, targets: dict, t_end: float, a) -> dict:
     coll_price = sum(am * r * (targets["ETH"] - idx0["ETH"]) for am, r, _ in lst)
     comp["collateral_price"] = coll_price
     comp["staking"] = coll_end - start["collateral"] - coll_price
-    end_equity = cash + unsettled + coll_end + other_collateral + live_value
+    reinv_value = sum(u * (1 + a.wsteth_apr * (t_end - tb) / (365 * DAY)) * targets["ETH"] for u, tb, _ in reinvested)
+    comp["reinvest_gain"] = reinv_value - sum(c for _, _, c in reinvested)
+    end_equity = cash + unsettled + coll_end + other_collateral + live_value + reinv_value
     return dict(start=start["equity"], end=end_equity, comp=comp, usdc_end=cash + unsettled,
+                reinvested_usd=sum(c for _, _, c in reinvested),
+                eth_bought=sum(u for u, _, _ in reinvested),
                 perp_end=perp, unexpired=len(live), idx0=idx0)
 
 
@@ -152,6 +163,8 @@ def main():
     ap.add_argument("--supply-apy", type=float, default=0.025)
     ap.add_argument("--wsteth-apr", type=float, default=0.026)
     ap.add_argument("--weeth-apr", type=float, default=0.028)
+    ap.add_argument("--reinvest-funding", action="store_true",
+                    help="funding received is used to buy wstETH (unhedged) instead of reducing the USDC debt")
     ap.add_argument("--json-out")
     a = ap.parse_args()
     t_end = datetime.strptime(a.date, "%Y-%m-%d").replace(hour=8, tzinfo=timezone.utc).timestamp()
@@ -182,8 +195,10 @@ def main():
         c = r["comp"]
         print(f"\n{r['key']} sub {r['sub']} [{r['label']}]  index now {({k: round(v) for k, v in r['idx0'].items()})}")
         print(f"  equity now ${r['start']:,.0f} -> {a.date} ${r['end']:,.0f}  ({(r['end'] / r['start'] - 1) * 100:+.0f}%)")
-        for k in ("collateral_price", "staking", "options", "perp_price", "funding", "interest"):
+        for k in ("collateral_price", "staking", "options", "perp_price", "funding", "interest", "reinvest_gain"):
             print(f"    {k:<17}{c[k]:>12,.0f}")
+        if r["eth_bought"]:
+            print(f"    reinvested ${r['reinvested_usd']:,.0f} of funding into wstETH worth {r['eth_bought']:.2f} ETH")
         print(f"    USDC balance at end {r['usdc_end']:,.0f}; perps at end {({k: round(v, 3) for k, v in r['perp_end'].items()})}"
               + (f"; {r['unexpired']} options still open (valued at intrinsic)" if r["unexpired"] else ""))
     if a.json_out:
