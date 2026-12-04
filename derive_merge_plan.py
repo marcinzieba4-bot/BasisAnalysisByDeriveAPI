@@ -30,6 +30,10 @@ from typing import Any
 import requests
 
 BASE_URL = "https://api.derive.xyz/v3"
+# Documented RFQ price band for BTC/ETH (docs: trading/price-banding). Position
+# transfers book as RFQ trades; whether the band applies to them is unverified,
+# so the plan is shown both ways.
+RFQ_SPOT_SHOCK = 0.015
 _S = requests.Session()
 
 
@@ -53,9 +57,11 @@ class Book:
         self.perps: dict[str, list[float]] = {}  # name -> [amount, unsettled_pnl, mark]
         self.coll: dict[str, float] = {}
         self.marks: dict[str, float] = {}
+        self.band_room = 0.0  # USD the total cost may sit off mark inside the RFQ band
         for p in (watch or {}).get("positions", []):
             n = p["instrument_name"]
             self.marks[n] = f(p["mark_price"])
+            self.band_room += RFQ_SPOT_SHOCK * abs(f(p["amount"]) * f(p["delta"])) * f(p["index_price"])
             if p["instrument_type"] == "perp":
                 self.perps[n] = [f(p["amount"]), f(p["mark_value"]), f(p["mark_price"])]
             else:
@@ -135,7 +141,12 @@ def main() -> int:
         src = books[sid]
         equity = f(watch[sid]["subaccount_value"])
         print(f"\n--- move {sid} -> {args.dest}  (equity {equity:,.0f}) ---")
-        for label, shift in (("at mark, cash later (UNSAFE gap)", 0.0), ("equity bundled in same call", equity)):
+        room = min(equity, src.band_room)
+        print(f"  price-band room if transfers are banded: {src.band_room:,.0f} of {equity:,.0f} needed"
+              f" ({'fits' if src.band_room >= equity else 'does NOT fit: remainder needs a transfer_spot after'})")
+        for label, shift in (("at mark, cash later (UNSAFE gap)", 0.0),
+                             ("max shift inside RFQ band", room),
+                             ("equity bundled in same call", equity)):
             s2, d2 = move(src, dst, shift)
             im, mm = d2.margin(args.market)
             flag = "LIQUIDATABLE" if mm < 0 else ("below IM" if im < 0 else "ok")

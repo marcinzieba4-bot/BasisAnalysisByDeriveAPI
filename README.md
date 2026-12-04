@@ -77,5 +77,14 @@ order whose every step ends with initial margin >= 0; PM2 gives no BTC/ETH
 offset, so a merge pools the buffer but does not create new margin.
 
 Executing needs a session key *private* key with a `transfer` scope (deleting
-emptied subaccounts needs `admin`). Not verified yet: whether transfer legs
-are price-banded around mark — test with one tiny leg first.
+emptied subaccounts needs `admin`).
+
+There is no single call that moves positions *and* collateral: one
+`transfer_positions` call is atomic for one source/destination pair, and
+`transfer_spot` moves one asset per call. A source holding only positions plus
+a USDC balance (or debt) still moves whole in one call via the leg pricing.
+
+Not verified yet: whether transfer legs are bound by the RFQ price band (1.5%
+spot shock for BTC/ETH). The planner prints a third line, *max shift inside RFQ
+band*, for that case; the leftover USDC then follows with `transfer_spot`.
+Test with one tiny off-mark leg first.
