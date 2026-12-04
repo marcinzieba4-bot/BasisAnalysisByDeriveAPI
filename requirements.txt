@@ -1,2 +1,4 @@
 requests>=2.31
-eth-account>=0.11
+eth-account>=0.13
+eth-abi>=5
+boto3  # only for --relay-lambda

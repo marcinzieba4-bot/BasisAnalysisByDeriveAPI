@@ -53,3 +53,30 @@ Headers on each authenticated request:
 
 If your account uses a different signing scheme, the script surfaces the raw
 API error so it can be adjusted.
+
+## Merging subaccounts (`derive_merge_subaccounts.py`, Derive v3 API)
+
+Moves a whole subaccount (positions **and** the equity behind them) into another
+subaccount of the same wallet with one atomic, margin-checked
+`private/transfer_positions` call, then sweeps the small USDC buffer with
+`private/transfer_spot`. Uses `https://api.derive.xyz/v3` and the `X-Derive*`
+headers. Dry run by default; add `--execute` to send.
+
+```bash
+pip install -r requirements.txt
+python3 derive_merge_subaccounts.py --key-env DERIVE_X_API                      # list subaccounts
+python3 derive_merge_subaccounts.py --key-env DERIVE_X_API --source A --target B  # dry run
+python3 derive_merge_subaccounts.py --key-env DERIVE_X_API --source A --target B --execute
+python3 derive_merge_subaccounts.py --key-env DERIVE_X_API --source A --target B --sweep-only --execute
+```
+
+Notes:
+
+- One currency per source subaccount per call (RFQ rule); the source may hold only USDC.
+- Pick as target the subaccount holding non-USDC collateral (e.g. WSTETH), so
+  the collateral never has to be separated from the positions it hedges.
+- Derive refuses private writes from geo-blocked regions
+  (`public/get_region_status`). Signing is local; to send from an allowed region,
+  deploy `aws_relay_lambda.py` as a Lambda (handler `relay_fn.handler` if the
+  file is zipped as `relay_fn.py`) and pass `--relay-lambda NAME --relay-region eu-north-1`.
+  The key never leaves the machine running the script.
