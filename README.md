@@ -6,11 +6,10 @@ for perps.
 
 ## The geo-block, and why you run this from the EU
 
-Derive's REST API (`https://api.lyra.finance`) is behind Cloudflare and
-**geo/WAF-blocks some egress regions**. A US-based host currently gets
-`HTTP 503` from Cloudflare for every endpoint, public ones included. Run this
-from a region that is *not* blocked — e.g. one of the EU EC2 instances
-(Stockholm / Paris) — and it works.
+Derive's API is now **v3** at `https://api.derive.xyz/v3` (the old
+`api.lyra.finance` host is dead). It is behind Cloudflare and may geo/WAF-block
+some egress regions; if every endpoint returns `HTTP 503`, run from an
+unblocked region (e.g. an EU EC2 instance).
 
 ## Credentials
 
@@ -47,9 +46,36 @@ Headers on each authenticated request:
 
 | Header            | Value                                                        |
 |-------------------|--------------------------------------------------------------|
-| `X-LyraWallet`    | owner wallet address                                         |
-| `X-LyraTimestamp` | current UTC time in **milliseconds** (string)                |
-| `X-LyraSignature` | `personal_sign(timestamp)` by the session key (EIP-191)      |
+| `X-DeriveWallet`  | owner wallet address                                         |
+| `X-DeriveTimestamp` | current UTC time in **milliseconds** (string)                |
+| `X-DeriveSignature` | `personal_sign(timestamp)` by the session key (EIP-191)      |
 
 If your account uses a different signing scheme, the script surfaces the raw
 API error so it can be adjusted.
+
+## Merging subaccounts safely (`derive_merge_plan.py`)
+
+Read-only planner — public endpoints only, no key, moves nothing:
+
+```bash
+python3 derive_merge_plan.py --wallet 0xWALLET --dest 63779 --order 63914,74200
+```
+
+For each source subaccount it simulates the destination's margin after the
+move, two ways:
+
+- **at mark, cash later** — `private/transfer_positions` at mark prices, then
+  `private/transfer_spot` for the cash. Between the two calls the destination
+  holds the positions without the equity and can sit below maintenance margin.
+- **equity bundled** — options at mark, the perp leg priced off mark by exactly
+  the source's equity, so positions and equity land in one atomic call and the
+  source ends at 0 USDC.
+
+Rules of thumb it encodes: the destination is the subaccount holding non-USDC
+collateral (collateral cannot ride along in a position transfer); pick the
+order whose every step ends with initial margin >= 0; PM2 gives no BTC/ETH
+offset, so a merge pools the buffer but does not create new margin.
+
+Executing needs a session key *private* key with a `transfer` scope (deleting
+emptied subaccounts needs `admin`). Not verified yet: whether transfer legs
+are price-banded around mark — test with one tiny leg first.

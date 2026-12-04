@@ -3,7 +3,7 @@
 
 Why this exists
 ---------------
-Derive's REST API (https://api.lyra.finance) geo/WAF-blocks some regions
+Derive's REST API (https://api.derive.xyz/v3) may geo/WAF-block some regions
 (a US egress currently gets HTTP 503 from Cloudflare). Run this from a
 region that is not blocked (e.g. an EU EC2 box) and it will authenticate,
 pull the full portfolio for a subaccount, and print a readable summary plus
@@ -51,7 +51,7 @@ import requests
 from eth_account import Account
 from eth_account.messages import encode_defunct
 
-BASE_URL_DEFAULT = "https://api.lyra.finance"
+BASE_URL_DEFAULT = "https://api.derive.xyz/v3"
 HEX_KEY_RE = re.compile(r"^(0x)?[0-9a-fA-F]{64}$")
 CANDIDATE_KEY_VARS = [
     "DERIVE_API",
@@ -128,7 +128,7 @@ class DeriveClient:
         self.base_url = base_url.rstrip("/")
         self.acct = Account.from_key(private_key)
         self.signer = self.acct.address
-        # Owner wallet used in the X-LyraWallet header. Defaults to signer
+        # Owner wallet used in the X-DeriveWallet header. Defaults to signer
         # (works when the signer *is* the owner EOA); override with --wallet
         # when a separate session key signs on behalf of the owner.
         self.wallet = wallet or self.signer
@@ -140,7 +140,7 @@ class DeriveClient:
         sig = self.acct.sign_message(encode_defunct(text=ts)).signature.hex()
         if not sig.startswith("0x"):
             sig = "0x" + sig
-        return {"X-LyraWallet": self.wallet, "X-LyraTimestamp": ts, "X-LyraSignature": sig}
+        return {"X-DeriveWallet": self.wallet, "X-DeriveTimestamp": ts, "X-DeriveSignature": sig}
 
     def post(self, path: str, body: dict[str, Any], auth: bool = True) -> Any:
         url = f"{self.base_url}/{path.lstrip('/')}"
@@ -283,7 +283,7 @@ def print_summary(wallet: str, sub_id: int, a: dict[str, Any]) -> None:
 # --------------------------------------------------------------------------- #
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Fetch & analyse a Derive subaccount.")
-    ap.add_argument("--wallet", help="Owner wallet address (X-LyraWallet header).")
+    ap.add_argument("--wallet", help="Owner wallet address (X-DeriveWallet header).")
     ap.add_argument("--subaccount", type=int, help="Subaccount id, e.g. 65812.")
     ap.add_argument("--key-env", help="Name of env var holding the session private key.")
     ap.add_argument("--scan-env", action="store_true", help="Scan env for a key-shaped value.")
