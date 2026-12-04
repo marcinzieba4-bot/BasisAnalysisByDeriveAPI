@@ -80,3 +80,13 @@ Notes:
   deploy `aws_relay_lambda.py` as a Lambda (handler `relay_fn.handler` if the
   file is zipped as `relay_fn.py`) and pass `--relay-lambda NAME --relay-region eu-north-1`.
   The key never leaves the machine running the script.
+
+## Scenario forecast (`derive_forecast.py`)
+
+Read-only projection of each account's equity at a future date for given target
+prices, split into collateral price effect, staking yield, option settlement,
+perp price PnL, funding and USDC interest. All assumptions are flags (`--help`).
+
+```bash
+python3 derive_forecast.py --key-env DERIVE_A_API DERIVE_B_API --eth 2500 --btc 78000 --date 2027-12-31
+```
