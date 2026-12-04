@@ -1,2 +1,4 @@
 requests>=2.31
 eth-account>=0.11
+eth-abi>=5.0
+boto3>=1.34

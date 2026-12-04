@@ -53,3 +53,40 @@ Headers on each authenticated request:
 
 If your account uses a different signing scheme, the script surfaces the raw
 API error so it can be adjusted.
+
+## Merging subaccounts (`derive_merge.py`, Derive v3 API)
+
+`derive_merge.py` moves a whole subaccount into another one on the v3 API
+(`https://api.derive.xyz/v3`, `X-Derive*` headers, EIP-712 signed actions).
+
+- All positions move in **one** `private/transfer_positions` call (atomic).
+- Leg prices are set so the cash paid to the source exactly repays its USDC
+  debt plus a small buffer, so the source's equity travels with its risk in
+  the same trade. Neither side is ever left with risk but no equity.
+- Before sending, `private/get_margin` is asked for both sides' post-trade
+  margin, and `private/transfer_positions_debug` checks the signatures.
+  The script refuses if the source would end insolvent or the target's
+  maintenance or initial margin would get worse.
+- The leftover buffer is swept with `private/transfer_spot`.
+- Default is a dry run; add `--execute` to send.
+
+```bash
+python3 derive_merge.py --key-env DERIVE_X_API --relay status
+python3 derive_merge.py --key-env DERIVE_X_API --relay merge --src 74200 --dst 63914            # dry run
+python3 derive_merge.py --key-env DERIVE_X_API --relay merge --src 74200 --dst 63914 --execute
+python3 derive_merge.py --key-env DERIVE_X_API --relay sweep --src 83618 --dst 63779 --execute  # spot only
+```
+
+`--relay` sends requests through the `derive-v3-relay` AWS Lambda
+(eu-north-1, invoked with IAM credentials from `AWS_Key` / `AWS_Pass`, no
+public URL). Requests are signed locally; the Lambda holds no keys and only
+forwards to `api.derive.xyz/v3`. Without `--relay` the script calls the API
+directly.
+
+Limits: one transfer carries legs of a single currency (RFQ rule), and a
+source holding non-USDC collateral behind open positions is refused, because
+that collateral cannot move in the same atomic step.
+
+Note: `private/get_margin` does not model perp settlement. A real trade
+settles the perp's whole unsettled value into USDC; the script accounts for
+that itself.
