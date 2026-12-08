@@ -1,0 +1,28 @@
+{
+ "generated_at": "2026-12-08T15:47:26.287434+00:00",
+ "strategies": {
+  "leveraged-basis": {
+   "status": "awaiting"
+  },
+  "impliedvol-premia": {
+   "status": "awaiting"
+  },
+  "insidespx-momentum": {
+   "status": "awaiting"
+  },
+  "longshort-ivskew": {
+   "status": "awaiting",
+   "signal": {
+    "text": "16 longs vs sector ETFs \u00b7 7 momentum / 9 reversal",
+    "as_of": "2026-12-04T21:00:00+00:00"
+   }
+  },
+  "defensivebook": {
+   "status": "awaiting",
+   "signal": {
+    "text": "sector basket in cash (SPY under 200d) \u00b7 put wing off \u00b7 call wing ON \u00b7 TLT flat \u00b7 event straddles + TLT straddle on",
+    "as_of": "2026-12-07T21:00:00+00:00"
+   }
+  }
+ }
+}
