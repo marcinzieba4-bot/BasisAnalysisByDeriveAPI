@@ -159,8 +159,9 @@ def extend_atm_quotes(delivery):
 def extend_otm_calls():
     q = pd.read_csv(DATA / "atm_quotes.csv", parse_dates=["sell_date", "expiry"])
     path = DATA / "otmcall_trades.csv"
-    old = pd.read_csv(path, parse_dates=["sell_date"])
-    done = set(old.sell_date.dt.date)
+    old = pd.read_csv(path)
+    old["sell_date"] = pd.to_datetime(old.sell_date, format="mixed").dt.date   # older rows carry a time, newer ones don't
+    done = set(old.sell_date)
     out = []
     for _, r in q.iterrows():
         if r.sell_date.date() in done:
